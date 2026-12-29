@@ -413,6 +413,13 @@ msgid "Font awesome icon e.g. fa-tasks"
 msgstr ""
 
 #. module: ssi_fixed_asset_disposal
+#: model:ir.model.fields,help:ssi_fixed_asset_disposal.field_fixed_asset_disposal__note
+msgid ""
+"Free-form note attached to the document, used for any additional remarks or "
+"information related to the transaction."
+msgstr ""
+
+#. module: ssi_fixed_asset_disposal
 #: model:ir.model.fields,field_description:ssi_fixed_asset_disposal.field_fixed_asset_disposal__gain_account_id
 #: model:ir.model.fields,field_description:ssi_fixed_asset_disposal.field_fixed_asset_disposal_type__gain_account_id
 msgid "Gain Account"
@@ -624,6 +631,16 @@ msgid "Partner"
 msgstr ""
 
 #. module: ssi_fixed_asset_disposal
+#: model:ir.model.fields,help:ssi_fixed_asset_disposal.field_fixed_asset_disposal__company_partner_id
+msgid ""
+"Partner (res.partner) linked to the document's company\n"
+"\n"
+"* Automatically follows 'company_id.partner_id'.\n"
+"* Used for reporting/printing documents that require the company-level\n"
+"  partner instead of the responsible user's partner."
+msgstr ""
+
+#. module: ssi_fixed_asset_disposal
 #: model:ir.model.fields,field_description:ssi_fixed_asset_disposal.field_fixed_asset_disposal__policy_template_id
 msgid "Policy Template"
 msgstr ""
@@ -796,4 +813,14 @@ msgstr ""
 #: model:ir.model.fields,help:ssi_fixed_asset_disposal.field_fixed_asset_disposal__website_message_ids
 #: model:ir.model.fields,help:ssi_fixed_asset_disposal.field_fixed_asset_disposal_type__website_message_ids
 msgid "Website communication history"
+msgstr ""
+
+#. module: ssi_fixed_asset_disposal
+#: model:ir.model.fields,help:ssi_fixed_asset_disposal.field_fixed_asset_disposal__state
+msgid ""
+"Workflow status of the document\n"
+"\n"
+"* 'draft' is the only base state provided by this mixin.\n"
+"* Other states (e.g. confirmed, done, cancel) are added by derivative mixin\n"
+"  modules (such as confirm/done/cancel mixins) via 'selection_add'."
 msgstr ""
