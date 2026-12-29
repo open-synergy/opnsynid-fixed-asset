@@ -834,9 +834,24 @@ class FixedAssetAsset(models.Model):
         return asset
 
     def write(self, vals):
+        """Keep unposted depreciation line names in step with ``code``.
+
+        Overridden because depreciation line names embed the asset code and
+        are built only once, so lines computed while ``code`` is still ``/``
+        must be renamed when the code is set, either by the sequence on open
+        or by editing it in draft. It also keeps the automatic computation
+        and validation of assets created from a journal item.
+
+        :param vals: values to write
+        :return: result of the parent ``write``
+        """
         _super = super(FixedAssetAsset, self)
         res = _super.write(vals)
         context = self.env.context
+
+        if "code" in vals:
+            for asset in self:
+                asset._rename_unposted_depreciation_lines()
 
         if vals.get("method_time"):
             if vals["method_time"] != "year" and not vals.get("prorata"):
@@ -936,6 +951,25 @@ class FixedAssetAsset(models.Model):
     def _get_depreciation_entry_name(self, seq):
         """use this method to customise the name of the accounting entry"""
         return (self.code or str(self.id)) + "/" + str(seq)
+
+    def _rename_unposted_depreciation_lines(self):
+        """Rebuild the names of the depreciation lines without journal entry.
+
+        The sequence number after the last ``/`` of each line name is kept and
+        the new name comes from ``_get_depreciation_entry_name``. Lines whose
+        name has no numeric suffix and lines already linked to a journal entry
+        are left untouched.
+        """
+        self.ensure_one()
+        obj_line = self.env["fixed.asset.depreciation.line"]
+        lines = obj_line.search([("asset_id", "=", self.id), ("move_id", "=", False)])
+        for line in lines:
+            parts = (line.name or "").rsplit("/", 1)
+            if len(parts) != 2 or not parts[1].isdecimal():
+                continue
+            name = self._get_depreciation_entry_name(int(parts[1]))
+            if line.name != name:
+                line.write({"name": name})
 
     def _prepare_old_lines_domain(self):
         self.ensure_one()

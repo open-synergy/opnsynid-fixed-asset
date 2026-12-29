@@ -4,3 +4,4 @@
 
 from . import test_fixed_asset
 from . import test_no_depreciation
+from . import test_depreciation_line_name
