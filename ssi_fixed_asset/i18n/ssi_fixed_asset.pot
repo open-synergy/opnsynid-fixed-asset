@@ -713,6 +713,13 @@ msgid "Font awesome icon e.g. fa-tasks"
 msgstr ""
 
 #. module: ssi_fixed_asset
+#: model:ir.model.fields,help:ssi_fixed_asset.field_fixed_asset_asset__note
+msgid ""
+"Free-form note attached to the document, used for any additional remarks or "
+"information related to the transaction."
+msgstr ""
+
+#. module: ssi_fixed_asset
 #: model_terms:ir.ui.view,arch_db:ssi_fixed_asset.fixed_asset_asset_view_form
 msgid "General"
 msgstr ""
@@ -1126,6 +1133,16 @@ msgstr ""
 #. module: ssi_fixed_asset
 #: model:ir.model.fields,field_description:ssi_fixed_asset.field_fixed_asset_asset__partner_id
 msgid "Partner"
+msgstr ""
+
+#. module: ssi_fixed_asset
+#: model:ir.model.fields,help:ssi_fixed_asset.field_fixed_asset_asset__company_partner_id
+msgid ""
+"Partner (res.partner) linked to the document's company\n"
+"\n"
+"* Automatically follows 'company_id.partner_id'.\n"
+"* Used for reporting/printing documents that require the company-level\n"
+"  partner instead of the responsible user's partner."
 msgstr ""
 
 #. module: ssi_fixed_asset
