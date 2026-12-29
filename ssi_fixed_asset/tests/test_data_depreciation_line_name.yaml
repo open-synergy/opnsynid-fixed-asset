@@ -1,0 +1,422 @@
+options:
+  auto_refresh: true
+
+scenarios:
+  - name: "Compute in draft then open renames the unposted lines"
+    steps:
+      - step: "Search general journal"
+        action: "search"
+        model: "account.journal"
+        domain:
+          - ["type", "=", "general"]
+        save_as: "journal"
+        limit: 1
+        order: "id asc"
+
+      - step: "Create asset account"
+        action: "create"
+        model: "account.account"
+        save_as: "account_asset"
+        values:
+          name: "Test Asset Account RN1"
+          code: "TFARN1_A01"
+          user_type_id: "REF: account.data_account_type_non_current_assets"
+          internal_type: "other"
+
+      - step: "Create depreciation account"
+        action: "create"
+        model: "account.account"
+        save_as: "account_depr"
+        values:
+          name: "Test Accum Depr RN1"
+          code: "TFARN1_A02"
+          user_type_id: "REF: account.data_account_type_non_current_assets"
+          internal_type: "other"
+
+      - step: "Create expense account"
+        action: "create"
+        model: "account.account"
+        save_as: "account_expense"
+        values:
+          name: "Test Depr Expense RN1"
+          code: "TFARN1_A03"
+          user_type_id: "REF: account.data_account_type_expenses"
+          internal_type: "other"
+
+      - step: "Create category"
+        action: "create"
+        model: "fixed.asset.category"
+        save_as: "category"
+        values:
+          name: "Test Category RN1"
+          code: "TFARN1_C1"
+          journal_id: "REC: journal.id"
+          account_asset_id: "REC: account_asset.id"
+          account_depreciation_id: "REC: account_depr.id"
+          account_expense_depreciation_id: "REC: account_expense.id"
+          method_time: "year"
+          method_number: 4
+          method_period: "month"
+          method: "linear"
+          prorata: true
+
+      - step: "Create asset"
+        action: "create"
+        model: "fixed.asset.asset"
+        save_as: "asset"
+        as_user: "base.user_admin"
+        values:
+          name: "Test Asset Rename 1"
+          category_id: "REC: category.id"
+          purchase_value: 10000000.0
+          salvage_value: 0.0
+          date_start: 2024-01-01
+          type: "normal"
+          method: "linear"
+          method_time: "year"
+          method_number: 4
+          method_period: "month"
+          prorata: true
+
+      - step: "Compute depreciation board in draft"
+        action: "call"
+        target: "asset"
+        method: "compute_depreciation_board"
+        as_user: "base.user_admin"
+        asserts:
+          state:
+            type: "value"
+            expected: "draft"
+          code:
+            type: "value"
+            expected: "/"
+
+      - step: "Collect the lines computed in draft"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["move_id", "=", false]
+        save_as: "lines_before"
+
+      - step: "Search line line_0"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=", "//0"]
+          - ["type", "=", "create"]
+        save_as: "line_0"
+        expect_count: 1
+
+      - step: "Search line line_1"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=", "//1"]
+        save_as: "line_1"
+        expect_count: 1
+
+      - step: "Search line line_2"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=", "//2"]
+        save_as: "line_2"
+        expect_count: 1
+
+      - step: "Confirm asset"
+        action: "call"
+        target: "asset"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+      - step: "Approve asset"
+        action: "call"
+        target: "asset"
+        method: "action_approve_approval"
+        as_user: "base.user_admin"
+        asserts:
+          state:
+            type: "value"
+            expected: "open"
+          code:
+            type: "value"
+            operator: "not_equals"
+            expected: "/"
+
+      - step: "No line keeps the placeholder prefix"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=like", "//%"]
+        save_as: "placeholder_lines"
+        expect_count: 0
+
+      - step: "Every line computed in draft now uses the asset code"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["id", "in", "EVAL: registry['lines_before'].ids"]
+          - "!"
+          - ["name", "=like", "EVAL: registry['asset'].code + '/%'"]
+        save_as: "lines_not_renamed"
+        expect_count: 0
+
+      - step: "Line 0 keeps its sequence number"
+        action: "assert"
+        target: "line_0"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "EVAL: registry['asset'].code + '/0'"
+
+      - step: "Line 1 keeps its sequence number"
+        action: "assert"
+        target: "line_1"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "EVAL: registry['asset'].code + '/1'"
+
+      - step: "Line 2 keeps its sequence number"
+        action: "assert"
+        target: "line_2"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "EVAL: registry['asset'].code + '/2'"
+
+      - step: "Post the first depreciation line"
+        action: "call"
+        target: "line_1"
+        method: "create_move"
+        asserts:
+          move_id.ref:
+            type: "value"
+            expected: "EVAL: registry['asset'].code + '/1'"
+
+      - step: "Journal items carry the line name as reference"
+        action: "search"
+        model: "account.move.line"
+        domain:
+          - ["move_id", "=", "EVAL: registry['line_1'].move_id.id"]
+          - ["ref", "=", "EVAL: registry['asset'].code + '/1'"]
+        save_as: "move_lines"
+        expect_count: 2
+
+      - step: "Keep the name of the posted line"
+        action: "search"
+        model: "account.move"
+        domain:
+          - ["id", "=", "EVAL: registry['line_1'].move_id.id"]
+        save_as: "posted_move"
+        expect_count: 1
+
+      - step: "Write another code on the open asset"
+        action: "write"
+        target: "asset"
+        values:
+          code: "FA-RN-NEW"
+
+      - step: "Posted line keeps its old name"
+        action: "assert"
+        target: "line_1"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "EVAL: registry['posted_move'].ref"
+
+      - step: "Unposted initial line follows the new code"
+        action: "assert"
+        target: "line_0"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "FA-RN-NEW/0"
+
+      - step: "Unposted line follows the new code"
+        action: "assert"
+        target: "line_2"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "FA-RN-NEW/2"
+
+  - name: "Editing the code in draft renames the unposted lines"
+    steps:
+      - step: "Search general journal"
+        action: "search"
+        model: "account.journal"
+        domain:
+          - ["type", "=", "general"]
+        save_as: "journal"
+        limit: 1
+        order: "id asc"
+
+      - step: "Create asset account"
+        action: "create"
+        model: "account.account"
+        save_as: "account_asset"
+        values:
+          name: "Test Asset Account RN2"
+          code: "TFARN2_A01"
+          user_type_id: "REF: account.data_account_type_non_current_assets"
+          internal_type: "other"
+
+      - step: "Create depreciation account"
+        action: "create"
+        model: "account.account"
+        save_as: "account_depr"
+        values:
+          name: "Test Accum Depr RN2"
+          code: "TFARN2_A02"
+          user_type_id: "REF: account.data_account_type_non_current_assets"
+          internal_type: "other"
+
+      - step: "Create expense account"
+        action: "create"
+        model: "account.account"
+        save_as: "account_expense"
+        values:
+          name: "Test Depr Expense RN2"
+          code: "TFARN2_A03"
+          user_type_id: "REF: account.data_account_type_expenses"
+          internal_type: "other"
+
+      - step: "Create category"
+        action: "create"
+        model: "fixed.asset.category"
+        save_as: "category"
+        values:
+          name: "Test Category RN2"
+          code: "TFARN2_C1"
+          journal_id: "REC: journal.id"
+          account_asset_id: "REC: account_asset.id"
+          account_depreciation_id: "REC: account_depr.id"
+          account_expense_depreciation_id: "REC: account_expense.id"
+          method_time: "year"
+          method_number: 4
+          method_period: "month"
+          method: "linear"
+          prorata: true
+
+      - step: "Create asset"
+        action: "create"
+        model: "fixed.asset.asset"
+        save_as: "asset"
+        as_user: "base.user_admin"
+        values:
+          name: "Test Asset Rename 2"
+          category_id: "REC: category.id"
+          purchase_value: 10000000.0
+          salvage_value: 0.0
+          date_start: 2024-01-01
+          type: "normal"
+          method: "linear"
+          method_time: "year"
+          method_number: 4
+          method_period: "month"
+          prorata: true
+
+      - step: "Compute depreciation board in draft"
+        action: "call"
+        target: "asset"
+        method: "compute_depreciation_board"
+        as_user: "base.user_admin"
+        asserts:
+          state:
+            type: "value"
+            expected: "draft"
+          code:
+            type: "value"
+            expected: "/"
+
+      - step: "Set the code by hand in draft"
+        action: "write"
+        target: "asset"
+        values:
+          code: "FA-RN-01"
+
+      - step: "Search line line_0"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=", "FA-RN-01/0"]
+          - ["type", "=", "create"]
+        save_as: "line_0"
+        expect_count: 1
+
+      - step: "Search line line_1"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=", "FA-RN-01/1"]
+        save_as: "line_1"
+        expect_count: 1
+
+      - step: "No line keeps the placeholder prefix"
+        action: "search"
+        model: "fixed.asset.depreciation.line"
+        domain:
+          - ["asset_id", "=", "REC: asset.id"]
+          - ["name", "=like", "//%"]
+        save_as: "placeholder_lines"
+        expect_count: 0
+
+      - step: "Confirm asset"
+        action: "call"
+        target: "asset"
+        method: "action_confirm"
+        as_user: "base.user_admin"
+        asserts:
+          state:
+            type: "value"
+            expected: "confirm"
+
+      - step: "Approve asset"
+        action: "call"
+        target: "asset"
+        method: "action_approve_approval"
+        as_user: "base.user_admin"
+        asserts:
+          state:
+            type: "value"
+            expected: "open"
+          code:
+            type: "value"
+            operator: "not_equals"
+            expected: "/"
+
+      - step: "Initial line is unchanged after open"
+        action: "assert"
+        target: "line_0"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "FA-RN-01/0"
+
+      - step: "Depreciation line is unchanged after open"
+        action: "assert"
+        target: "line_1"
+        refresh: true
+        asserts:
+          name:
+            type: "value"
+            expected: "FA-RN-01/1"
